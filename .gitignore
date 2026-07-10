@@ -1,0 +1,11 @@
+# Python virtual environment
+venv/
+__pycache__/
+*.pyc
+
+# Local SQLite Database
+*.db
+
+# OS files
+.DS_Store
+Thumbs.db

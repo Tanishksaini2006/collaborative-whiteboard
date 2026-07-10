@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+  <title>DraftingBoard — Real-Time Collaborative Whiteboard</title>
+  <meta name="description" content="A shared canvas that remembers every stroke. Draw together in real time." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+
+    <!-- ===================== LANDING / JOIN SCREEN ===================== -->
+    <div id="landing-screen" class="landing-screen">
+      <div class="landing-backdrop" aria-hidden="true">
+        <span class="backdrop-dot dot-1"></span>
+        <span class="backdrop-dot dot-2"></span>
+        <span class="backdrop-dot dot-3"></span>
+      </div>
+
+      <div class="landing-card">
+        <div class="landing-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 24L20 8L24 12L8 28H4V24Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M17 11L21 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <h1 class="brand-name">Drafting<span>Board</span></h1>
+        </div>
+
+        <p class="landing-tagline">A shared canvas that remembers every stroke.</p>
+
+        <form id="join-form" class="join-form" novalidate>
+          <div class="field">
+            <label for="username-input">Your name</label>
+            <input
+              id="username-input"
+              name="username"
+              type="text"
+              maxlength="24"
+              placeholder="e.g. Priya"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+
+          <div class="join-tabs" role="tablist" aria-label="Board mode">
+            <button type="button" class="join-tab active" data-mode="create" role="tab" aria-selected="true">
+              New board
+            </button>
+            <button type="button" class="join-tab" data-mode="join" role="tab" aria-selected="false">
+              Join board
+            </button>
+          </div>
+
+          <div id="join-room-field" class="field join-room-field hidden">
+            <label for="room-code-input">Board code</label>
+            <input
+              id="room-code-input"
+              name="roomCode"
+              type="text"
+              maxlength="10"
+              placeholder="e.g. a1b2c3d4e5"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+
+          <button type="submit" id="join-submit" class="btn-primary">
+            <span id="join-submit-label">Start drawing</span>
+            <svg class="btn-spinner hidden" id="join-spinner" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="40" stroke-dashoffset="10"/>
+            </svg>
+          </button>
+
+          <p id="landing-error" class="landing-error hidden" role="alert"></p>
+        </form>
+
+        <p class="landing-footnote">Boards persist automatically — close the tab and pick up right where you left off.</p>
+      </div>
+    </div>
+
+    <!-- ===================== MAIN BOARD SCREEN ===================== -->
+    <div id="board-screen" class="board-screen hidden">
+
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="brand-mark small" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M4 24L20 8L24 12L8 28H4V24Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M17 11L21 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+
+          <div class="room-info">
+            <span class="room-label">Board</span>
+            <button id="room-code-btn" class="room-code" type="button" title="Copy invite link">
+              <span id="room-code-text">------</span>
+              <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <rect x="7" y="7" width="10" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"/>
+                <path d="M4.5 12.5H3.5C2.94772 12.5 2.5 12.0523 2.5 11.5V3.5C2.5 2.94772 2.94772 2.5 3.5 2.5H11.5C12.0523 2.5 12.5 2.94772 12.5 3.5V4.5" stroke="currentColor" stroke-width="1.5"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="topbar-center">
+          <span id="connection-dot" class="connection-dot connecting"></span>
+          <span id="connection-text" class="connection-text">Connecting…</span>
+        </div>
+
+        <div class="topbar-right">
+          <div id="presence-stack" class="presence-stack" aria-label="People on this board"></div>
+
+          <button id="presence-toggle" class="icon-btn" aria-label="Show people list" title="People">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="7" cy="6.5" r="2.5" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M2.5 16.5C2.5 13.4624 4.96243 11 8 11H8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="14" cy="8" r="2" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M11.5 16.5C11.5 14.0147 13.5147 12 16 12C16.9319 12 17.7981 12.2843 18.5164 12.7712" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </button>
+
+          <button id="export-btn" class="btn-secondary" title="Download board as PNG">
+            <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M10 3V13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <path d="M6 9.5L10 13.5L14 9.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M3.5 15.5V16.5C3.5 17.0523 3.94772 17.5 4.5 17.5H15.5C16.0523 17.5 16.5 17.0523 16.5 16.5V15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span>Export</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="board-body">
+
+        <!-- Floating drafting tray -->
+        <aside class="toolbar" aria-label="Drawing tools">
+
+          <div class="tool-group" role="radiogroup" aria-label="Tool">
+            <span class="tool-indicator" id="tool-indicator" aria-hidden="true"></span>
+            <button class="tool-btn active" data-tool="pen" role="radio" aria-checked="true" title="Pen (P)">
+              <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M3 17L3.8 13.6L13 4.4C13.5523 3.84772 14.4477 3.84772 15 4.4L15.6 5C16.1523 5.55228 16.1523 6.44772 15.6 7L6.4 16.2L3 17Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M11.5 6L14 8.5" stroke="currentColor" stroke-width="1.5"/>
+              </svg>
+            </button>
+            <button class="tool-btn" data-tool="eraser" role="radio" aria-checked="false" title="Eraser (E)">
+              <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M7.5 16.5H17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M4.5 12.5L11.5 5.5C12.0523 4.94772 12.9477 4.94772 13.5 5.5L16 8C16.5523 8.55228 16.5523 9.44772 16 10L10.5 15.5H6.5L3.5 12.5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="tool-divider"></div>
+
+          <div class="color-group" aria-label="Stroke color">
+            <button class="color-swatch active" data-color="#1C1D21" style="--swatch:#1C1D21" title="Ink" aria-label="Ink black"></button>
+            <button class="color-swatch" data-color="#C1666B" style="--swatch:#C1666B" title="Rose" aria-label="Rose"></button>
+            <button class="color-swatch" data-color="#5B7DB1" style="--swatch:#5B7DB1" title="Slate" aria-label="Slate blue"></button>
+            <button class="color-swatch" data-color="#3F8F5F" style="--swatch:#3F8F5F" title="Pine" aria-label="Pine green"></button>
+            <button class="color-swatch" data-color="#E8A33D" style="--swatch:#E8A33D" title="Amber" aria-label="Amber"></button>
+            <label class="color-swatch custom-swatch" title="Custom color" aria-label="Custom color">
+              <input type="color" id="custom-color-input" value="#1c1d21" />
+            </label>
+          </div>
+
+          <div class="tool-divider"></div>
+
+          <div class="width-group">
+            <label for="width-slider" class="width-label">Weight</label>
+            <input type="range" id="width-slider" min="1" max="40" value="4" step="1" />
+            <span id="width-value" class="width-value">4px</span>
+          </div>
+
+          <div class="tool-divider"></div>
+
+          <div class="action-group">
+            <button id="undo-btn" class="icon-btn" title="Undo (Ctrl+Z)" disabled>
+              <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4 8.5H12.5C14.9853 8.5 17 10.5147 17 13C17 15.4853 14.9853 17.5 12.5 17.5H8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M7 5L4 8.5L7 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button id="redo-btn" class="icon-btn" title="Redo (Ctrl+Shift+Z)" disabled>
+              <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M16 8.5H7.5C5.01472 8.5 3 10.5147 3 13C3 15.4853 5.01472 17.5 7.5 17.5H12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M13 5L16 8.5L13 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button id="clear-btn" class="icon-btn danger" title="Clear board">
+              <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M4.5 6H15.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M8 3H12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                <path d="M6 6L6.6 16C6.65 16.55 7.1 17 7.65 17H12.35C12.9 17 13.35 16.55 13.4 16L14 6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Canvas -->
+        <main class="canvas-wrap">
+          <canvas id="board-canvas"></canvas>
+          <div id="cursor-layer" class="cursor-layer" aria-hidden="true"></div>
+          <div id="empty-hint" class="empty-hint">
+            <p>The sheet is blank. Pick up the pen and start drawing —<br />everyone here sees it happen live.</p>
+          </div>
+          <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+        </main>
+
+        <!-- Presence side panel -->
+        <aside id="presence-panel" class="presence-panel hidden" aria-label="People on this board">
+          <div class="presence-panel-header">
+            <h2>People</h2>
+            <button id="presence-close" class="icon-btn" aria-label="Close panel">
+              <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <ul id="presence-list" class="presence-list"></ul>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
